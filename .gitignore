@@ -7,3 +7,4 @@ src/best_model/
 src/data/labeled - Copy/
 depth_images/dnn_model_2_0_op11.onnx
 depth_images/onnxruntime_providers_cuda.dll
+.claude/
