@@ -37,15 +37,21 @@ class MultiTaskLoss(nn.Module):
             self.log_var = nn.Parameter(torch.zeros(len(self._uw_keys)))
 
     def forward(self, preds, targets, masks):
-        device = preds["exercise"].device
-        zero = torch.zeros((), device=device)
+        # 0-tensor that carries a grad path back to the model — used when a
+        # task has no valid samples in this batch. A plain torch.zeros() has
+        # no grad_fn, so .backward() on a total composed only of such zeros
+        # raises "does not require grad". Multiplying any model output by 0
+        # gives a zero scalar that still connects to the autograd graph.
+        def zero_with_grad() -> torch.Tensor:
+            return preds["exercise"].sum() * 0.0
+
         losses, has = {}, {}
 
         m = masks["exercise"]
         has["exercise"] = bool(m.any())
         losses["exercise"] = (
             F.cross_entropy(preds["exercise"][m], targets["exercise"][m])
-            if has["exercise"] else zero.clone()
+            if has["exercise"] else zero_with_grad()
         )
 
         m = masks["phase"]
@@ -59,20 +65,20 @@ class MultiTaskLoss(nn.Module):
             else:
                 losses["phase"] = F.cross_entropy(preds["phase"][m], targets["phase"][m])
         else:
-            losses["phase"] = zero.clone()
+            losses["phase"] = zero_with_grad()
 
         m = masks["fatigue"]
         has["fatigue"] = bool(m.any())
         losses["fatigue"] = (
             F.l1_loss(preds["fatigue"][m], targets["fatigue"][m].float())
-            if has["fatigue"] else zero.clone()
+            if has["fatigue"] else zero_with_grad()
         )
 
         m = masks["reps"]
         has["reps"] = bool(m.any())
         losses["reps"] = (
             F.smooth_l1_loss(preds["reps"][m], targets["reps"][m].float())
-            if has["reps"] else zero.clone()
+            if has["reps"] else zero_with_grad()
         )
 
         if self.use_uw:
@@ -80,7 +86,7 @@ class MultiTaskLoss(nn.Module):
                 0.5 * torch.exp(-self.log_var[i]) * losses[k] + 0.5 * self.log_var[i]
                 for i, k in enumerate(self._uw_keys) if has[k]
             ]
-            total = sum(terms) if terms else zero.clone()
+            total = sum(terms) if terms else zero_with_grad()
         else:
             total = sum(self.weights[k] * losses[k]
                         for k in losses if k in self.enabled)

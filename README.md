@@ -84,6 +84,47 @@ Outputs per recording: `aligned_features.parquet` + `quality_report.md`. A combi
 
 ---
 
+## Full offline preprocessing — order matters
+
+If you start from raw recordings only (no `window_features.parquet` yet), run these three steps in order:
+
+```
+python -m src.pipeline.label        --all                  # 1. raw CSV → aligned_features.parquet (100 Hz, per-sample labels)
+python -m src.pipeline.features     --all                  # 2. aligned_features → window_features.parquet (windowed features)
+python -m src.pipeline.soft_overlap                        # 3. add soft_overlap_reps_<W>s columns from markers.json
+```
+
+After step 3, training can run with any `target_modes.reps` setting (`hard`, `soft_window`, `soft_overlap`).
+
+### Feature extraction — `src.pipeline.features`
+
+Windows the per-modality features (EMG, ACC, PPG, temp) from the 100 Hz aligned grid. Parallelizable.
+
+| Flag | Default | Purpose |
+|---|---|---|
+| `--all` / `--recording NNN` | — | All recordings, or specific ones |
+| `--labeled-dir` | `src/data/labeled` | Folder with `recording_*/aligned_features.parquet` |
+| `--workers` | `cpu_count - 1` | Parallel worker processes |
+| `--overwrite` | off | Re-extract even if `window_features.parquet` exists |
+
+### Soft-overlap rep targets — `src.pipeline.soft_overlap`
+
+Computes the Wang et al. 2026 soft-overlap rep count (Eq. 2) from per-rep markers in `src/dataset/recording_NNN/markers.json`. Adds columns to **both** `aligned_features.parquet` and `window_features.parquet`:
+
+- `soft_overlap_reps_1s`, `soft_overlap_reps` (= 2 s legacy alias), `soft_overlap_reps_5s`
+- `has_rep_intervals` (bool mask for rows inside a set with rep markers)
+
+| Flag | Default | Purpose |
+|---|---|---|
+| `--all` / `--recording NNN` | `--all` | Which recordings to process |
+| `--labeled-dir` | `src/data/labeled` | Where the parquets live |
+| `--dataset-dir` | `src/dataset` | Where `markers.json` + `metadata.json` live |
+| `--windows` | `1.0 2.0 5.0` | Window sizes (seconds) |
+
+Idempotent — re-running overwrites the columns.
+
+---
+
 ## CLI commands
 
 ### Standard training
@@ -246,8 +287,10 @@ strength_ai_final/
 ├── src/
 │   ├── config/config.yaml          # default config
 │   ├── pipeline/
-│   │   ├── train.py               # main trainer  (python -m src.pipeline.train)
-│   │   └── label.py               # labeling CLI  (python -m src.pipeline.label)
+│   │   ├── train.py               # main trainer       (python -m src.pipeline.train)
+│   │   ├── label.py               # labeling CLI       (python -m src.pipeline.label)
+│   │   ├── features.py            # feature-extraction (python -m src.pipeline.features)
+│   │   └── soft_overlap.py        # rep-overlap labels (python -m src.pipeline.soft_overlap)
 │   ├── dataset/                   # raw recordings + participants.xlsx
 │   │   ├── recording_001/         # CSVs + markers.json + joints JSONs
 │   │   └── ...
@@ -273,3 +316,26 @@ strength_ai_final/
 ├── depth_images/                  # Kinect SDK + ONNX models
 └── runs/                          # training output (auto-generated)
 ```
+
+---
+
+## Acknowledgements & third-party components
+
+This project redistributes binaries and models from several SDKs. All rights remain with their respective owners. Full license texts are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+| Component | Owner | License | Bundled files |
+|---|---|---|---|
+| [Azure Kinect Sensor SDK](https://github.com/microsoft/Azure-Kinect-Sensor-SDK) | Microsoft Corporation | [MIT](https://github.com/microsoft/Azure-Kinect-Sensor-SDK/blob/develop/LICENSE) | `k4a.dll`, `k4arecord.dll`, `depthengine_2_0.dll` |
+| [Azure Kinect Body Tracking SDK](https://learn.microsoft.com/azure/kinect-dk/body-sdk-download) | Microsoft Corporation | [Microsoft Software License Terms](https://www.microsoft.com/en-us/download/details.aspx?id=104221) (proprietary EULA) | `k4abt.dll`, `dnn_model_2_0_op11.onnx`, `dnn_model_2_0_lite_op11.onnx` |
+| [ONNX Runtime](https://github.com/microsoft/onnxruntime) | Microsoft / LF AI & Data | [MIT](https://github.com/microsoft/onnxruntime/blob/main/LICENSE) | `onnxruntime.dll`, `onnxruntime_providers_cuda.dll`, `onnxruntime_providers_shared.dll`, `onnxruntime_providers_tensorrt.dll` |
+| [DirectML](https://github.com/microsoft/DirectML) | Microsoft Corporation | [MIT](https://github.com/microsoft/DirectML/blob/master/LICENSE) | `directml.dll` |
+| [Orbbec SDK](https://github.com/orbbec/OrbbecSDK) | Orbbec Inc. | [Apache 2.0](https://github.com/orbbec/OrbbecSDK/blob/main/LICENSE) | `OrbbecSDK.dll` |
+| Sifi Bridge | Sifi Labs Inc. | Proprietary (see vendor docs) | `sifibridge.exe` |
+
+### Citing this work in academic context
+
+If you reference SDK-derived data (joint angles, skeleton tracking), cite the SDKs as software in your methods section. Example:
+
+> Joint angles were extracted using the Azure Kinect Body Tracking SDK v1.1.2 (Microsoft Corporation, 2023). Skeleton inference ran via ONNX Runtime (Microsoft, 2023).
+
+A machine-readable [CITATION.cff](CITATION.cff) is provided so GitHub's "Cite this repository" button works out of the box.
