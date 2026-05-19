@@ -1,0 +1,29 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(python -c \"import pandas as pd; df = pd.read_parquet\\('data/labeled/recording_006/aligned_features.parquet'\\); print\\('rows:', len\\(df\\)\\); print\\('cols:', df.columns.tolist\\(\\)\\)\")",
+      "Bash(python -c \"import pandas as pd; df = pd.read_parquet\\('data/labeled/recording_006/aligned_features.parquet'\\); print\\('duration_s:', df['t_session_s'].max\\(\\)\\); print\\('rows:', len\\(df\\)\\); print\\('fs_estimate:', len\\(df\\) / df['t_session_s'].max\\(\\)\\); print\\('phase_labels:', df['phase_label'].value_counts\\(\\).to_dict\\(\\)\\); print\\('exercises:', df['exercise'].value_counts\\(\\).to_dict\\(\\)\\)\")",
+      "Bash(python -c ' *)",
+      "Bash(python -m pytest tests/test_raw_model_shapes.py tests/test_model_shapes.py -v)",
+      "Bash(python -c \"import json,sys; h=json.load\\(sys.stdin\\); print\\(f'epochs: {len\\(h\\)}, first loss: {h[0][\\\\\"train_loss\\\\\"]:.4f}, last: {h[-1][\\\\\"train_loss\\\\\"]:.4f}'\\)\")",
+      "Bash(tasklist)",
+      "Bash(python -m json.tool)",
+      "Bash(where uv *)",
+      "Bash(python -m pip show uv)",
+      "Bash(python -c \"import playwright\")",
+      "Bash(python .claude/skills/excalidraw-diagram/references/render_excalidraw.py diagrams/03_multitask_architecture.excalidraw)",
+      "Bash(python .claude/skills/excalidraw-diagram/references/render_excalidraw.py diagrams/04_end_to_end_workflow.excalidraw)",
+      "Bash(python scripts/visualize_joint_reps.py)",
+      "Bash(python)",
+      "Bash(python -m src.pipeline.label --all --source-dir dataset_clean --out-dir data/labeled_clean)",
+      "Bash(python -m src.features.window_features --labeled-dir data/labeled_clean --dataset-dir dataset_clean --run-dir runs/optuna_clean_v1)",
+      "Bash(bash scripts/run_v15_multi_then_winners.sh)",
+      "Bash(grep -qE \"Error|Traceback\" logs/v18_multi_mlp_phinyomark_gkf5.log)",
+      "Bash(exit 1)",
+      "Bash(mkdir -p logs)",
+      "Bash(nohup python *)",
+      "Bash(echo \"started pid=$!\")",
+      "Bash(tail -10 logs/sweep_features_master.log)"
+    ]
+  }
+}

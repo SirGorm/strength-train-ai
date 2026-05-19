@@ -1,0 +1,45 @@
+# =============================================================================
+# Strength-RT training pipeline — Python 3.11 dependencies
+# =============================================================================
+#
+# Install (after activating venv):
+#   pip install -r requirements.txt
+#
+# PyTorch is NOT pinned here — install separately so you can pick the right
+# CUDA/CPU build for your machine:
+#   pip install torch --index-url https://download.pytorch.org/whl/cu121
+# (or whichever index matches your CUDA / use the default CPU wheel).
+# =============================================================================
+
+
+# ---- Core scientific stack -------------------------------------------------
+numpy>=1.26
+pandas>=2.0
+scipy>=1.10
+scikit-learn>=1.3
+
+# Parquet I/O (used by all dataset readers)
+pyarrow>=14.0
+
+# Excel I/O (used by src/data/participants.py to read Participants.xlsx)
+openpyxl>=3.1
+
+
+# ---- Deep learning training ------------------------------------------------
+# torch is intentionally omitted — install manually with the right CUDA tag.
+lightning>=2.2
+torchmetrics>=1.3
+tensorboard>=2.15           # for `tensorboard --logdir runs`
+
+
+# ---- Config + HP search ----------------------------------------------------
+omegaconf>=2.3
+optuna>=3.5                 # only used when --n-trials > 0
+
+
+# ---- Optional feature-extraction libraries ---------------------------------
+# Each has an in-house fallback if missing — install for best fidelity.
+neurokit2>=0.2.7            # PPG/EDA processing (src/features/ppg.py, eda.py)
+libemg>=1.0                 # EMG feature extractor (src/features/emg.py)
+antropy>=0.1.6              # permutation entropy for ACC (src/features/acc.py)
+pytorch-tcn>=1.2            # causal TCN encoder (src/models/encoders.py)
